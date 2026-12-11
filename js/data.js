@@ -17,7 +17,6 @@ export const STREAMS = {
   adv:  { name: '물리2·화학2', short: '물화2', color: '#2DD4BF', glow: '#14B8A6' },
   eng:  { name: '영어',       short: '영어', color: '#FF7EB6', glow: '#EC4899' },
   olym: { name: '물리 올림피아드', short: '올림', color: '#FDE047', glow: '#EAB308' },
-  ai:   { name: '인공지능기초', short: 'AI', color: '#E879F9', glow: '#D946EF' },
 };
 
 export const PHASE = {
@@ -343,17 +342,6 @@ seqStream('adv', [
       deps: prev ? [[prev, 0]] : [] });
     prev = id;
   });
-})();
-
-// ───────── 인공지능기초: 주 1회
-(() => {
-  let prev = null;
-  for (let i = 1; i <= 6; i++) {
-    const id = `ai-${i}`;
-    add({ id, s: 'ai', phase: 'study', book: '인공지능기초 교과서', label: `교과서 이어 읽기 + 개념노트 #${i}`,
-      part: '', min: 60, deps: prev ? [[prev, 0]] : [] });
-    prev = id;
-  }
 })();
 
 export const TASKS = tasks;

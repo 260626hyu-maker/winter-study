@@ -35,7 +35,7 @@ export function slotsFor(d) {
     case 'weekday3': return [['alg', 90], ['calc', 60], ['eng', 30]];
     case 'weekend6': return [['alg', 120], ['calc', 120], ['phy', 60], ['eng', 60]];
     case 'short4':   return [['alg', 60], ['calc', 60], [pair[0], 60], ['eng', 60]];
-    case 'sunday5':  return [['alg', 60], ['calc', 60], [pair[0], 60], ['ai', 60], ['eng', 60]];
+    case 'sunday5':  return [['alg', 60], ['calc', 60], [pair[0], 60], [pair[1], 60], ['eng', 60]];
     default: {
       const w = dow(d);
       const flex = (w === 1 || w === 3 || w === 5) ? 'olym' : 'adv';
