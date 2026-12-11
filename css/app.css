@@ -125,6 +125,9 @@ input { font: inherit; color: inherit; }
 .card .pg { display: inline-flex; align-items: center; gap: 6px; margin-top: 7px; padding: 4px 11px 4px 9px; border-radius: 999px;
   font-size: 15px; font-weight: 800; letter-spacing: -.01em; color: var(--c);
   background: color-mix(in srgb, var(--c) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c) 32%, transparent); }
+.card .pg em { font-style: normal; font-size: 12px; font-weight: 700; opacity: .75; margin-left: 4px; padding-left: 8px; border-left: 1px solid color-mix(in srgb, var(--c) 40%, transparent); }
+.card .pg { position: relative; z-index: 1; cursor: pointer; transition: transform .2s var(--spring), background .2s; }
+.card .pg:active { transform: scale(.95); }
 .card .pg svg { width: 15px; height: 15px; flex: none; }
 .card.done .pg { opacity: .55; }
 .card .t small { color: var(--ink-3); font-weight: 600; font-size: 13px; margin-left: 4px; }
@@ -313,3 +316,22 @@ input { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* 학습 계획 시트 */
+.guide-scrim { z-index: 90; }
+.sheet.guide { width: min(620px, 94vw); max-height: 86dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.guide .gmeta { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--ink-3); font-weight: 600; }
+.guide .gmeta .ph { padding: 3px 8px; border-radius: 8px; background: color-mix(in srgb, var(--c) 22%, transparent); color: var(--c); font-weight: 700; }
+.guide h2 { margin-top: 8px; font-size: 22px; }
+.guide .grange { display: flex; align-items: center; gap: 8px; margin-top: 10px; color: var(--ink-2); font-size: 14px; font-weight: 600; }
+.guide .grange svg { width: 18px; height: 18px; color: var(--c); }
+.guide .grange b { font-size: 22px; font-weight: 800; color: var(--c); letter-spacing: -.01em; margin-right: 6px; }
+.guide .ggoal { margin-top: 14px; padding: 10px 14px; border-radius: 14px; font-weight: 700; font-size: 15px;
+  background: color-mix(in srgb, var(--c) 12%, transparent); border: 1px solid color-mix(in srgb, var(--c) 28%, transparent); }
+.guide .gsteps { margin: 14px 0 0; padding: 0; list-style: none; counter-reset: g; display: grid; gap: 10px; }
+.guide .gsteps li { counter-increment: g; position: relative; padding-left: 38px; font-size: 15px; line-height: 1.6; color: var(--ink); }
+.guide .gsteps li::before { content: counter(g); position: absolute; left: 0; top: 1px; width: 26px; height: 26px; border-radius: 9px;
+  display: grid; place-items: center; font-size: 13px; font-weight: 800; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); }
+.guide .gdone { display: flex; gap: 10px; align-items: flex-start; margin: 16px 0 18px; padding: 12px 14px; border-radius: 14px;
+  background: rgba(255,255,255,.05); border: 1px solid var(--line); font-size: 14px; color: var(--ink-2); line-height: 1.5; }
+.guide .gdone svg { width: 18px; height: 18px; flex: none; margin-top: 2px; color: var(--c); }

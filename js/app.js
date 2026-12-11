@@ -1,5 +1,6 @@
 import { TASKS, TASK, STREAMS, PHASE, START_DATE, END_DATE, BUFFER_END, SCHOOL_START, streamTotals } from './data.js';
 import { simulate, slotsFor, goalFor, dayType, DAY_LABEL, ymd, parse, addDays, diffDays, dow, todayStr, effMin, isBuffer } from './scheduler.js';
+import { guide } from './guide.js';
 import { load, save, onSave, exportJSON, importJSON, reset, queueSync } from './store.js';
 
 // ───────── 기본 상태
@@ -198,7 +199,7 @@ function cardHTML(id) {
   const meta = `<span class="ph">${PHASE[t.phase] || ''}</span><span>${esc(t.book)}</span>`;
   const m = done ? `완료 · ${state.done[id].actual ? fmtH(state.done[id].actual) : '시간 기록 없음'}` : running ? `<span data-live="card">${fmtClock(elapsed())}</span> / 예상 ${fmtH(est)}` : act ? `${fmtH(act)} 했음 · 예상 ${fmtH(est)}` : `예상 ${fmtH(est)}`;
   return `<article class="card glass ${done ? 'done' : ''} ${running ? 'running' : ''} ${!done && carried(id) ? 'carried' : ''}" style="--c:${S.color}" data-id="${id}">
-    <div><div class="meta">${meta}</div><div class="t">${esc(t.label)}${t.part ? `<small>${t.part}</small>` : ''}</div>${t.pages ? `<div class="pg num">${I.book}${t.pages}</div>` : ''}<div class="m num">${m}</div></div>
+    <div><div class="meta">${meta}</div><div class="t">${esc(t.label)}${t.part ? `<small>${t.part}</small>` : ''}</div><button class="pg num" data-act="guide">${I.book}${t.pages ? `${t.pages}<em>학습 계획</em>` : '학습 계획'}</button><div class="m num">${m}</div></div>
     <div class="acts">
       ${done ? '' : `<button class="ic play" data-act="play" aria-label="타이머">${running ? I.pause : I.play}</button>`}
       <button class="ic check" data-act="check" aria-label="완료">${I.check}</button>
@@ -284,7 +285,7 @@ function openFocus(id) {
     <div class="inner"><div class="sub">${S.name} · ${PHASE[t.phase] || ''} · ${esc(t.book)}</div><div class="title">${esc(taskTitle(t))}</div>${t.pages ? `<div class="fpg num">${esc(t.book)} <b>${t.pages}</b></div>` : ''}
       <div class="clock num" data-live="focus">${fmtClock(elapsed())}</div><div class="est">예상 ${fmtH(effMin(t, state.speed))}</div>
       <div class="prog"><i data-live="fprog"></i></div>
-      <div class="row"><button class="btn" data-act="ftoggle"></button><button class="btn primary" data-act="fdone">${I.check}완료</button><button class="btn ghost" data-act="fclose">닫기</button></div>
+      <div class="row"><button class="btn" data-act="ftoggle"></button><button class="btn primary" data-act="fdone">${I.check}완료</button><button class="btn" data-act="guide" data-id="${id}">${I.book}학습 계획</button><button class="btn ghost" data-act="fclose">닫기</button></div>
       <div class="est" style="margin-top:14px;opacity:.7">닫아도 타이머는 계속 돌아가</div></div></div>`;
   const f = $('.focus', layer), shell = $('.shell', f);
   const to = { left: 0, top: 0, width: innerWidth, height: innerHeight };
@@ -316,6 +317,23 @@ function syncFocus() {
 }
 
 // ───────── 시트: 걸린 시간 입력
+// 학습 계획 시트 — 범위, 공부 순서, 끝나는 기준
+function openGuide(id) {
+  const t = TASK[id], S = STREAMS[t.s], g = guide(t);
+  const el = document.createElement('div');
+  el.className = 'scrim guide-scrim';
+  el.innerHTML = `<div class="sheet glass guide" style="--c:${S.color}">
+    <div class="gmeta"><span class="ph">${PHASE[t.phase] || ''}</span>${S.name} · ${esc(t.book)}</div>
+    <h2>${esc(taskTitle(t))}</h2>
+    ${t.pages ? `<div class="grange num">${I.book}<b>${t.pages}</b><span>예상 ${fmtH(effMin(t, state.speed))}</span></div>` : `<div class="grange"><span>예상 ${fmtH(effMin(t, state.speed))}</span></div>`}
+    ${g.goal ? `<div class="ggoal">${esc(g.goal)}</div>` : ''}
+    <ol class="gsteps">${g.steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>
+    ${g.done ? `<div class="gdone">${I.check}<span>${esc(g.done)}</span></div>` : ''}
+    <div class="row"><button class="btn primary" data-g="close">확인</button></div></div>`;
+  document.body.appendChild(el);
+  el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('[data-g="close"]')) el.remove(); });
+}
+
 function askMinutes(id, el) {
   const t = TASK[id], est = effMin(t, state.speed);
   let v = est;
@@ -481,6 +499,7 @@ document.addEventListener('click', (e) => {
       else askMinutes(id, b);
       break;
     }
+    case 'guide': openGuide(id); break;
     case 'toggle': toggleTimer(); break;
     case 'openfocus': openFocus(state.timer.task); break;
     case 'ftoggle': toggleTimer(); break;
