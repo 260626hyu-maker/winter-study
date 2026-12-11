@@ -24,11 +24,24 @@ export function dayType(d) {
 }
 
 export const DAY_LABEL = {
-  weekday3: '학기 중 평일 · 3h', weekend6: '주말 · 6h', full10: '방학 · 10h',
-  sunday5: '일요일 반휴 · 5h', short4: '4시간 주간',
+  weekday3: '학기 중 평일', weekend6: '주말', full10: '방학',
+  sunday5: '일요일 반휴', short4: '4시간 주간',
 };
+const hm = (m) => { const h = Math.floor(m / 60), r = m % 60; return h ? (r ? `${h}h ${r}m` : `${h}h`) : `${r}m`; };
+export const dayLabel = (d) => `${DAY_LABEL[dayType(d)]} · ${hm(goalFor(d))}`;
+
+// 페이스: 방학 기간(12/31~) 하루 분량 배율. 목표일(2/28)에 딱 맞춰 끝나도록 fitPace가 정한다.
+// 학기 중(12/12~12/30) 3h·6h는 그대로 둔다.
+let PACE = 1;
+export const getPace = () => PACE;
+const r5 = (m) => Math.max(15, Math.round(m / 5) * 5);
 
 export function slotsFor(d) {
+  const base = baseSlots(d);
+  if (PACE === 1 || d < VACATION_START) return base;
+  return base.map(([s, m]) => [s, r5(m * PACE)]);
+}
+function baseSlots(d) {
   const t = dayType(d);
   const pair = SCI_PAIRS[((diffDays(VACATION_START, d) % 3) + 3) % 3];
   switch (t) {
@@ -143,6 +156,25 @@ export function simulate(state, today, maxDate = '2027-06-30') {
   return { plan, finish, unscheduled };
 }
 
-// 남은 날짜 (목표일 2/15까지)
+// 목표일(END_DATE)에 끝나는 가장 가벼운 페이스를 찾는다 (0.5 ~ 1)
+const lastFinish = (r) => Object.values(r.finish).sort().pop() || '';
+let paceKey = '';
+export function fitPace(state, today) {
+  const key = today + '|' + Object.keys(state.done || {}).length + '|' + JSON.stringify(state.speed || {}) + '|' + (state.dayPlans?.[today] || []).join(',');
+  if (key === paceKey) return PACE;
+  let lo = 0.5, hi = 1;
+  PACE = 1;
+  if (lastFinish(simulate(state, today)) > END_DATE) { paceKey = key; return PACE; } // 꽉 채워도 넘치면 최대 페이스
+  for (let i = 0; i < 9; i++) {
+    PACE = (lo + hi) / 2;
+    const r = simulate(state, today);
+    if (r.unscheduled === 0 && lastFinish(r) <= END_DATE) hi = PACE; else lo = PACE;
+  }
+  PACE = hi;
+  paceKey = key;
+  return PACE;
+}
+
+// 남은 날짜 (목표일까지)
 export const ddayTo = (d) => diffDays(d, END_DATE);
 export const isBuffer = (d) => d > END_DATE && d <= BUFFER_END;

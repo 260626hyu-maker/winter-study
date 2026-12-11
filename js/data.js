@@ -1,8 +1,8 @@
 // 교재·단원 데이터와 할 일(task) 생성
 // 시간(min)은 추정치 — 앱의 '속도 보정'이 실측값으로 조정한다.
 
-export const END_DATE = '2027-02-15';      // 목표일: 여기까지 전부 끝내기
-export const BUFFER_END = '2027-03-01';    // 2/16~3/1 = 여유 기간 (밀린 것·보충)
+export const END_DATE = '2027-02-28';      // 목표일: 여기까지 전부 끝내기 (하루 분량은 여기에 맞춰 자동 조절)
+export const BUFFER_END = '2027-03-01';    // 3/1 = 개학 전날 여유
 export const SCHOOL_START = '2027-03-02';
 export const START_DATE = '2026-12-12';
 export const VACATION_START = '2026-12-31';

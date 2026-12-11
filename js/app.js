@@ -1,5 +1,5 @@
 import { TASKS, TASK, STREAMS, PHASE, START_DATE, END_DATE, BUFFER_END, SCHOOL_START, streamTotals } from './data.js';
-import { simulate, slotsFor, goalFor, dayType, DAY_LABEL, ymd, parse, addDays, diffDays, dow, todayStr, effMin, isBuffer } from './scheduler.js';
+import { simulate, slotsFor, goalFor, dayType, dayLabel, fitPace, ymd, parse, addDays, diffDays, dow, todayStr, effMin, isBuffer } from './scheduler.js';
 import { guide } from './guide.js';
 import { load, save, onSave, exportJSON, importJSON, reset, queueSync } from './store.js';
 
@@ -52,7 +52,7 @@ function studiedBy(d) {
 const elapsed = () => { const t = state.timer; if (!t) return 0; return t.acc + (t.paused ? 0 : Date.now() - t.start); };
 const actualOf = (id) => state.sessions.filter((x) => x.task === id).reduce((a, x) => a + x.min, 0);
 
-function recompute() { sim = simulate(state, PLAN_DAY()); }
+function recompute() { fitPace(state, PLAN_DAY()); sim = simulate(state, PLAN_DAY()); }
 
 function ensureToday() {
   TODAY = realToday();
@@ -61,6 +61,7 @@ function ensureToday() {
   for (const id in state.done) if (!TASK[id]) delete state.done[id];
   if (state.timer && !TASK[state.timer.task]) state.timer = null;
   if (TODAY >= START_DATE && !state.dayPlans[TODAY]) {
+    fitPace({ ...state, dayPlans: {} }, TODAY);
     const s = simulate({ ...state, dayPlans: {} }, TODAY);
     const doneToday = Object.entries(state.done).filter(([, v]) => v.date === TODAY).map(([id]) => id);
     state.dayPlans[TODAY] = [...doneToday, ...(s.plan[TODAY] || []).filter((id) => !doneToday.includes(id))];
@@ -168,7 +169,7 @@ function vToday() {
   const head = `<div class="head"><div>
       <h1>${preview ? '내일부터 시작' : fmtDate(day)}</h1>
       <div class="sub">${preview ? `<span>${fmtDate(day)} 계획 미리보기</span>` : ''}
-        <span class="chip">${DAY_LABEL[dayType(day)]}</span>
+        <span class="chip">${dayLabel(day)}</span>
         ${buf ? '<span class="chip dday">여유 기간 · 개학 ' + md(SCHOOL_START) + '</span>' : `<span class="chip dday">목표일 ${md(END_DATE)}까지 D-${dd}</span>`}
       </div></div>
       <div style="display:flex;gap:8px">
@@ -380,13 +381,13 @@ function vCal() {
     const days = Array.from({ length: n }, (_, i) => cell(ymd(new Date(y, m, i + 1)))).join('');
     return `<div class="month glass"><h4>${y}년 ${m + 1}월</h4><div class="mgrid">${WD.map((w) => `<div class="wd">${w}</div>`).join('')}${blanks}${days}</div></div>`;
   }).join('');
-  return `<div class="head"><div><h1>캘린더</h1><div class="sub"><span class="chip">${md(START_DATE)} 시작</span><span class="chip dday">목표일 ${md(END_DATE)}</span><span class="chip">여유 기간 ${md(addDays(END_DATE, 1))}~${md(BUFFER_END)}</span></div></div></div>
+  return `<div class="head"><div><h1>캘린더</h1><div class="sub"><span class="chip">${md(START_DATE)} 시작</span><span class="chip dday">목표일 ${md(END_DATE)}</span><span class="chip">여유 ${addDays(END_DATE, 1) === BUFFER_END ? md(BUFFER_END) : `${md(addDays(END_DATE, 1))}~${md(BUFFER_END)}`}</span></div></div></div>
     <div class="months">${grid}</div>${dayList(sel)}`;
 }
 function dayList(d) {
   const past = d < TODAY;
   const ids = past ? Object.entries(state.done).filter(([, v]) => v.date === d).map(([id]) => id) : d === TODAY ? todayList() : sim.plan[d] || [];
-  const title = `${fmtDate(d)} · ${past ? '한 것' : '계획'}${past ? ` · 순공 ${fmtH(studiedOn(d))}` : ` · ${DAY_LABEL[dayType(d)]}`}`;
+  const title = `${fmtDate(d)} · ${past ? '한 것' : '계획'}${past ? ` · 순공 ${fmtH(studiedOn(d))}` : ` · ${dayLabel(d)}`}`;
   if (!ids.length) return `<div class="daylist glass"><h3 style="margin-bottom:6px">${title}</h3><div style="color:var(--ink-2);font-size:14px;padding:8px 6px">${d > END_DATE ? '여유 기간 — 밀린 게 있으면 여기로 옮겨져.' : '기록 없음'}</div></div>`;
   return `<div class="daylist glass"><h3 style="margin-bottom:6px">${title}</h3>${ids.map((id) => { const t = TASK[id], S = STREAMS[t.s];
     return `<div class="li" style="--c:${S.color}"><span class="d"></span><span class="x"><b>${S.short}</b> · ${esc(fullTitle(t))} <span style="color:var(--ink-3)">${PHASE[t.phase] || ''}</span></span><span class="mm num">${state.done[id] ? '✓ ' : ''}${fmtH(effMin(t, state.speed))}</span></div>`; }).join('')}</div>`;
@@ -414,7 +415,7 @@ function vProg() {
   }).join('');
   return `<div class="head"><div><h1>진도</h1><div class="sub">
       <span class="chip ${slack >= 0 ? '' : 'dday'}">${slack >= 0 ? `전체 예상 완료 ${md(fin)} · 목표일보다 ${slack}일 여유` : `전체 예상 완료 ${md(fin)} · 목표일보다 ${-slack}일 밀림`}</span>
-      <span class="chip">여유 기간 ${md(addDays(END_DATE, 1))}~${md(BUFFER_END)} 별도</span></div></div></div>
+      <span class="chip">여유 ${addDays(END_DATE, 1) === BUFFER_END ? md(BUFFER_END) : `${md(addDays(END_DATE, 1))}~${md(BUFFER_END)}`} 별도</span></div></div></div>
     <div class="streams">${cards}</div>
     <p style="color:var(--ink-3);font-size:13px;margin-top:16px;line-height:1.6">속도 보정 ×0.8 = 예상보다 20% 빨리 끝내는 편. 타이머로 3개 이상 끝내면 실측 속도를 제안해 줘.</p>`;
 }
