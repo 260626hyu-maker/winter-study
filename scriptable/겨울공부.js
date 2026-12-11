@@ -5,7 +5,7 @@
 // ───── 여기 세 줄만 채우기 ─────
 const SYNC_URL = 'https://script.google.com/macros/s/여기에_배포ID/exec';
 const TOKEN = '여기에_비밀키';
-const APP_URL = 'https://여기에_웹앱_주소/';
+const APP_URL = 'https://260626hyu-maker.github.io/winter-study/';
 // ───────────────────────────
 
 const C = {
