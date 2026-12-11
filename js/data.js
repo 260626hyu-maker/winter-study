@@ -32,6 +32,27 @@ function split(total, maxMin = 50) {
   return Array.from({ length: n }, () => each);
 }
 
+// 쪽 범위 [a,b]를 n조각으로 — snaps(소단원 시작 쪽) 근처면 거기서 끊는다
+function pgSplit(range, n, snaps = []) {
+  if (!range) return Array(n).fill(null);
+  const [a, b] = range, out = [];
+  let st = a;
+  for (let k = 1; k <= n; k++) {
+    let e = b;
+    if (k < n) {
+      let x = a + Math.round((k * (b - a + 1)) / n);
+      const near = snaps.filter((p) => p > st + 1 && Math.abs(p - x) <= 4)
+        .sort((p, q) => Math.abs(p - x) - Math.abs(q - x))[0];
+      if (near) x = near;
+      e = Math.max(st, x - 1);
+    }
+    out.push([st, e]);
+    st = e + 1;
+  }
+  return out;
+}
+const pg = (r) => (!r ? '' : r[0] === r[1] ? `p.${r[0]}` : `p.${r[0]}–${r[1]}`);
+
 let tasks = [];
 const byId = {};
 function add(t) {
@@ -47,8 +68,9 @@ function mathStream(s, book, units) {
   units.forEach((u, ui) => {
     const ids = { concept: [], s1: [], s2: [], review: [] };
     // 개념
-    u.bible.forEach(([name, min], bi) => {
-      split(min, 50).forEach((m, ci, all) => {
+    u.bible.forEach(([name, min, range, snaps], bi) => {
+      const parts = split(min, 50), prs = pgSplit(range, parts.length, snaps);
+      parts.forEach((m, ci, all) => {
         const id = `${s}-u${ui}-c${bi}-${ci}`;
         const deps = [];
         const prevC = last(ids.concept);
@@ -58,32 +80,36 @@ function mathStream(s, book, units) {
           if (ui >= 2 && units[ui - 2]._s2Last) deps.push([units[ui - 2]._s2Last, 0]);
         }
         add({ id, s, phase: 'concept', unit: u.g, book: '수학의 바이블',
-          label: `${name}`, part: all.length > 1 ? `${ci + 1}/${all.length}` : '', min: m, deps });
+          label: `${name}`, part: all.length > 1 ? `${ci + 1}/${all.length}` : '', pages: pg(prs[ci]), min: m, deps });
         ids.concept.push(id);
       });
     });
     // 스텝1 (같은 날 가능)
-    split(u.s1 ?? 120, 50).forEach((m, ci, all) => {
+    const np = (r) => r[1] - r[0] + 1;   // 고쟁이는 쪽수로 시간 추정 (스텝1 16분/쪽, 스텝2 17분/쪽)
+    const s1parts = split(u.s1 ?? (u.s1p ? np(u.s1p) * 16 : 120), 50), s1pr = pgSplit(u.s1p, s1parts.length);
+    s1parts.forEach((m, ci, all) => {
       const id = `${s}-u${ui}-s1-${ci}`;
       const prev = ci === 0 ? last(ids.concept) : last(ids.s1);
       add({ id, s, phase: 's1', unit: u.g, book: '고쟁이', label: u.g,
-        part: all.length > 1 ? `${ci + 1}/${all.length}` : '', min: m, deps: [[prev, 0]] });
+        part: all.length > 1 ? `${ci + 1}/${all.length}` : '', pages: pg(s1pr[ci]), min: m, deps: [[prev, 0]] });
       ids.s1.push(id);
     });
     // 스텝2 (다음 날부터)
-    split(u.s2 ?? 240, 50).forEach((m, ci, all) => {
+    const s2parts = split(u.s2 ?? (u.s2p ? np(u.s2p) * 17 : 240), 50), s2pr = pgSplit(u.s2p, s2parts.length);
+    s2parts.forEach((m, ci, all) => {
       const id = `${s}-u${ui}-s2-${ci}`;
       const deps = ci === 0 ? [[last(ids.s1), 1]] : [[last(ids.s2), 0]];
       if (ci === 0 && prevS2Last) deps.push([prevS2Last, 0]);
       add({ id, s, phase: 's2', unit: u.g, book: '고쟁이', label: u.g,
-        part: all.length > 1 ? `${ci + 1}/${all.length}` : '', min: m, deps });
+        part: all.length > 1 ? `${ci + 1}/${all.length}` : '', pages: pg(s2pr[ci]), min: m, deps });
       ids.s2.push(id);
     });
     // 오답 2회독 (스텝2 끝나고 7일 뒤)
-    split(u.review ?? 90, 50).forEach((m, ci, all) => {
+    const rvparts = split(u.review ?? 90, 50), rvpr = pgSplit(u.s2p, rvparts.length);
+    rvparts.forEach((m, ci, all) => {
       const id = `${s}-u${ui}-rv-${ci}`;
       add({ id, s, phase: 'review', unit: u.g, book: '고쟁이', label: `${u.g} 스텝2 오답`,
-        part: all.length > 1 ? `${ci + 1}/${all.length}` : '', min: m,
+        part: all.length > 1 ? `${ci + 1}/${all.length}` : '', pages: pg(rvpr[ci]), min: m,
         deps: [[last(ids.s2), 7]], isReview: true });
     });
     prevS1Last = last(ids.s1);
@@ -92,31 +118,51 @@ function mathStream(s, book, units) {
   });
 }
 
+// 쪽 = 교재에 인쇄된 쪽 번호 (바이블 개념on 대수 / 유형내신 고쟁이 대수)
 mathStream('alg', '대수', [
-  { g: '지수와 로그', bible: [['01 지수 (선행·훑기)', 40], ['02 로그 (선행·훑기)', 40]] },
-  { g: '지수함수와 로그함수', bible: [['03 지수함수와 로그함수 (선행)', 40], ['04 지수·로그함수의 활용 (선행)', 40]] },
-  { g: '삼각함수', bible: [['05 삼각함수 (선행)', 40], ['06 삼각함수의 그래프', 90]] },
-  { g: '사인법칙과 코사인법칙', bible: [['07 삼각함수의 활용', 150]] },
-  { g: '등차수열과 등비수열', bible: [['08 등차수열과 등비수열', 180]], s1: 140, s2: 260 },
-  { g: '수열의 합', bible: [['09 수열의 합', 180]], s1: 140, s2: 260 },
-  { g: '수학적 귀납법', bible: [['10 수학적 귀납법', 150]] },
+  { g: '지수와 로그', s1p: [9, 17], s2p: [18, 32],
+    bible: [['01 지수 (선행·훑기)', 40, [11, 44], [20, 38]], ['02 로그 (선행·훑기)', 40, [45, 78], [50, 64, 72]]] },
+  { g: '지수함수와 로그함수', s1p: [41, 48], s2p: [49, 66],
+    bible: [['03 지수함수와 로그함수 (선행)', 40, [79, 140], [106, 134]], ['04 지수·로그함수의 활용 (선행)', 40, [141, 194], [162, 188]]] },
+  { g: '삼각함수', s1p: [80, 89], s2p: [90, 112],
+    bible: [['05 삼각함수 (선행)', 40, [195, 232], [210, 226]], ['06 삼각함수의 그래프', 90, [233, 286], [252, 266, 280]]] },
+  { g: '사인법칙과 코사인법칙', s1p: [122, 127], s2p: [128, 143],
+    bible: [['07 삼각함수의 활용', 150, [287, 326], [308, 320]]] },
+  { g: '등차수열과 등비수열', s1p: [150, 157], s2p: [158, 166],
+    bible: [['08 등차수열과 등비수열', 180, [327, 388], [354, 382]]] },
+  { g: '수열의 합', s1p: [174, 179], s2p: [180, 188],
+    bible: [['09 수열의 합', 180, [389, 422], [396, 406, 416]]] },
+  { g: '수학적 귀납법', s1p: [197, 201], s2p: [202, 212],
+    bible: [['10 수학적 귀납법', 150, [423, 456], [442, 450]]] },
 ]);
 
+// 바이블 미적분Ⅰ 쪽. 고쟁이 미적분Ⅰ은 PDF가 없어(드라이브 것은 2015 개정 '미적분') 스텝 쪽은 비워 둠
 mathStream('calc', '미적분Ⅰ', [
-  '함수의 극한', '함수의 연속', '미분계수와 도함수', '도함수의 활용 (1)', '도함수의 활용 (2)',
-  '도함수의 활용 (3)', '부정적분', '정적분', '정적분의 활용',
-].map((n, i) => ({ g: n, bible: [[`${String(i + 1).padStart(2, '0')} ${n}`, 150]] })));
+  ['함수의 극한', [11, 58], [18, 24, 40, 52]], ['함수의 연속', [59, 88], [70, 82]],
+  ['미분계수와 도함수', [89, 134], [110, 128]], ['도함수의 활용 (1)', [135, 166], [152, 160]],
+  ['도함수의 활용 (2)', [167, 212], [176, 186, 206]], ['도함수의 활용 (3)', [213, 248], [230, 242]],
+  ['부정적분', [249, 276], [254, 270]], ['정적분', [277, 320], [290, 300, 314]],
+  ['정적분의 활용', [321, 354], [340, 350]],
+].map(([n, r, sn], i) => ({ g: n, bible: [[`${String(i + 1).padStart(2, '0')} ${n}`, 150, r, sn]] })));
 
 // ───────── 과학: 완자 개념 → (다음 날) 같은 단원 자이스토리
-function sciStream(s, units, extras) {
+function sciStream(s, units, extras, mids = {}) {
   const W = [], X = [];
-  units.forEach(([wName, wMin, xis], k) => {
+  let prevW = null;
+  units.forEach(([wName, wMin, xis, wPages], k) => {
     const wid = `${s}-w${k}`;
     const deps = [];
-    if (W[k - 1]) deps.push([W[k - 1], 0]);
+    if (prevW) deps.push([prevW, 0]);
     if (X.length >= 2) deps.push([X[X.length - 2], 0]); // 완자가 자이보다 2단원 넘게 앞서지 않게
-    add({ id: wid, s, phase: 'wanja', book: '완자', label: wName, part: '', min: wMin, deps });
+    add({ id: wid, s, phase: 'wanja', book: '완자', label: wName, part: '', pages: pg(wPages), min: wMin, deps });
     W.push(wid);
+    prevW = wid;
+    if (mids[k]) {   // 완자 중단원 마무리 (핵심 정리 + 마무리 문제 + 고난도)
+      const mid = `${s}-m${k}`;
+      add({ id: mid, s, phase: 'prob', book: '완자', label: `중단원 마무리 — ${mids[k][0]}`, part: '',
+        pages: pg(mids[k][1]), min: mids[k][2] ?? 40, deps: [[wid, 0]] });
+      prevW = mid;
+    }
     xis.forEach(([xName, xMin], j) => {
       const xid = `${s}-x${k}-${j}`;
       const d = [[wid, 1]];
@@ -180,28 +226,36 @@ sciStream('chem', [
 });
 
 sciStream('bio', [
-  ['생물의 특성', 55, [['A 생물의 특성', 55]]],
-  ['생명과학의 특성과 구성 단계', 55, [['B 생명과학의 특성과 구성 단계', 55]]],
-  ['물질대사와 에너지', 70, [['C 생명활동과 에너지', 75]]],
-  ['기관계의 통합적 작용', 70, [['D 기관계의 통합적 작용', 75]]],
-  ['물질대사와 건강', 60, [['E 물질대사와 건강', 65]]],
-  ['생태계의 구조와 기능', 70, [['F 생태계의 구조와 기능', 75]]],
-  ['개체군', 65, [['G 개체군', 70]]],
-  ['군집', 65, [['H 군집', 70]]],
-  ['신경자극전도와 시냅스전달', 80, [['I 신경자극전도와 시냅스전달 [1등급]', 110]]],
-  ['신경계의 구조와 기능', 70, [['J 사람의 신경계', 75]]],
-  ['항상성 유지', 75, [['K 항상성 유지', 85]]],
-  ['병원체와 방어작용', 65, [['L 병원체와 방어작용', 70]]],
-  ['항원항체반응과 백신', 70, [['M 항원항체반응과 백신', 75]]],
-  ['염색체와 유전자', 80, [['N 염색체, DNA, 유전자 [고난도]', 105]]],
-  ['생식세포의 형성과 유전적 다양성', 80, [['O 생식세포 형성의 중요성 [고난도]', 105]]],
-  ['생물의 진화', 65, [['P 생물의 진화', 70]]],
-  ['생물의 분류체계', 60, [['Q 생물의 분류체계', 65]]],
-  ['식물과 동물의 분류', 60, [['R 식물과 동물의 분류', 65]]],
+  ['생물의 특성', 55, [['A 생물의 특성', 55]], [10, 19]],
+  ['생명과학의 특성과 구성 단계', 55, [['B 생명과학의 특성과 구성 단계', 55]], [20, 24]],
+  ['물질대사와 에너지', 70, [['C 생명활동과 에너지', 75]], [32, 39]],
+  ['기관계의 통합적 작용', 70, [['D 기관계의 통합적 작용', 75]], [40, 53]],
+  ['물질대사와 건강', 60, [['E 물질대사와 건강', 65]], [54, 58]],
+  ['생태계의 구조와 기능', 70, [['F 생태계의 구조와 기능', 75]], [68, 85]],
+  ['개체군', 65, [['G 개체군', 70]], [86, 94]],
+  ['군집', 65, [['H 군집', 70]], [95, 113]],
+  ['신경자극전도와 시냅스전달', 80, [['I 신경자극전도와 시냅스전달 [1등급]', 110]], [124, 141]],
+  ['신경계의 구조와 기능', 70, [['J 사람의 신경계', 75]], [142, 157]],
+  ['항상성 유지', 75, [['K 항상성 유지', 85]], [158, 175]],
+  ['병원체와 방어작용', 65, [['L 병원체와 방어작용', 70]], [188, 199]],
+  ['항원항체반응과 백신', 70, [['M 항원항체반응과 백신', 75]], [200, 213]],
+  ['염색체와 유전자', 80, [['N 염색체, DNA, 유전자 [고난도]', 105]], [224, 233]],
+  ['생식세포의 형성과 유전적 다양성', 80, [['O 생식세포 형성의 중요성 [고난도]', 105]], [234, 246]],
+  ['생물의 진화', 65, [['P 생물의 진화', 70]], [256, 277]],
+  ['생물의 분류체계', 60, [['Q 생물의 분류체계', 65]], [278, 281]],
+  ['식물과 동물의 분류', 60, [['R 식물과 동물의 분류', 65]], [282, 295]],
 ], {
   7: [['생명 시스템의 구성 대단원 마무리', 45]],
   12: [['항상성과 몸의 조절 대단원 마무리', 45]],
   17: [['생명의 연속성과 다양성 대단원 마무리', 45], ['내신 대비 모의고사 1회', 50], ['내신 대비 모의고사 2회', 50], ['내신 대비 모의고사 3회', 50]],
+}, {
+  1: ['생명과학의 이해', [25, 29], 30],
+  4: ['생명활동과 에너지', [59, 65], 40],
+  7: ['생태계와 상호작용', [114, 121], 40],
+  10: ['자극에 대한 반응과 항상성', [176, 185], 45],
+  12: ['우리 몸의 방어작용', [214, 221], 40],
+  14: ['유전정보와 생식세포의 형성', [247, 253], 40],
+  17: ['생물의 진화와 다양성', [296, 303], 40],
 });
 
 // ───────── 물2·화2: 완자 한 바퀴 (역학과 에너지 → 화학 반응의 세계 → 물질과 에너지 → 전자기와 양자)
@@ -238,23 +292,25 @@ seqStream('adv', [
     reads.push({ phase: 'read', book: '자이스토리 고2 영어', label: `${i}회 독해 18~31번`, min: 40 });
     reads.push({ phase: 'read', book: '자이스토리 고2 영어', label: `${i}회 독해 32~45번`, min: 40 });
   }
+  // RANK 77 쪽: Rank r = 16 + 24·블록 + 2·순번 (블록마다 Rank 11개 + 실전 모의고사 2쪽)
+  const rp = (r) => 16 + 24 * Math.floor((r - 1) / 11) + 2 * ((r - 1) % 11);
+  const r2 = (n) => String(n).padStart(2, '0');
   const ranks = [];
-  let mockNo = 1;
-  for (let r = 1; r <= 77; r += 4) {
-    const e = Math.min(77, r + 3);
-    ranks.push({ phase: 'rank', book: 'RANK 77', label: `Rank ${String(r).padStart(2, '0')}~${String(e).padStart(2, '0')}`, min: 40 });
-    if (Math.floor(e / 11) >= mockNo && mockNo <= 7) {
-      ranks.push({ phase: 'mock', book: 'RANK 77', label: `실전 모의고사 ${mockNo}회`, min: 30 });
-      mockNo++;
+  for (let b = 0; b < 7; b++) {
+    for (const [x, y] of [[1, 4], [5, 8], [9, 11]]) {
+      const r = 11 * b + x, e = 11 * b + y;
+      const first = r === 1;
+      ranks.push({ phase: 'rank', book: 'RANK 77', label: `${first ? '준비편 + ' : ''}Rank ${r2(r)}~${r2(e)}`,
+        pages: pg([first ? 10 : rp(r), rp(e) + 1]), min: (y - x + 1) * 10 + (first ? 10 : 0) });
     }
+    ranks.push({ phase: 'mock', book: 'RANK 77', label: `실전 모의고사 ${b + 1}회`, pages: pg([38 + 24 * b, 39 + 24 * b]), min: 30 });
   }
-  while (mockNo <= 7) { ranks.push({ phase: 'mock', book: 'RANK 77', label: `실전 모의고사 ${mockNo}회`, min: 30 }); mockNo++; }
   const merged = [];
   const n = Math.max(reads.length, ranks.length);
   for (let i = 0; i < n; i++) { if (reads[i]) merged.push(reads[i]); if (ranks[i]) merged.push(ranks[i]); }
-  for (let r = 1; r <= 77; r += 8) {
-    const e = Math.min(77, r + 7);
-    merged.push({ phase: 'rank', book: 'RANK 77', label: `2회독 Rank ${String(r).padStart(2, '0')}~${String(e).padStart(2, '0')} (체크·오답 위주)`, min: 45 });
+  for (let b = 0; b < 7; b++) {
+    merged.push({ phase: 'rank', book: 'RANK 77', label: `2회독 Rank ${r2(11 * b + 1)}~${r2(11 * b + 11)} + 실전 ${b + 1}회 (체크·오답 위주)`,
+      pages: pg([rp(11 * b + 1), 39 + 24 * b]), min: 60 });
   }
   let prev = null;
   merged.forEach((t, i) => {

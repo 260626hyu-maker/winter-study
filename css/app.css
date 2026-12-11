@@ -122,6 +122,11 @@ input { font: inherit; color: inherit; }
 .card .meta { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--ink-3); font-weight: 600; flex-wrap: wrap; }
 .card .ph { padding: 3px 8px; border-radius: 8px; background: color-mix(in srgb, var(--c) 22%, transparent); color: var(--c); font-weight: 700; }
 .card .t { font-size: 17px; font-weight: 700; margin-top: 8px; line-height: 1.35; letter-spacing: -.01em; }
+.card .pg { display: inline-flex; align-items: center; gap: 6px; margin-top: 7px; padding: 4px 11px 4px 9px; border-radius: 999px;
+  font-size: 15px; font-weight: 800; letter-spacing: -.01em; color: var(--c);
+  background: color-mix(in srgb, var(--c) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c) 32%, transparent); }
+.card .pg svg { width: 15px; height: 15px; flex: none; }
+.card.done .pg { opacity: .55; }
 .card .t small { color: var(--ink-3); font-weight: 600; font-size: 13px; margin-left: 4px; }
 .card .m { margin-top: 6px; font-size: 13px; color: var(--ink-2); }
 .card .acts { display: flex; flex-direction: column; gap: 8px; z-index: 1; }
@@ -189,6 +194,8 @@ input { font: inherit; color: inherit; }
 .focus .inner { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; opacity: 0; transition: opacity .35s .25s; padding: 40px; }
 .focus.open .inner { opacity: 1; }
 .focus .sub { color: var(--ink-2); font-weight: 600; font-size: 15px; }
+.focus .fpg { margin-top: 10px; font-size: 18px; font-weight: 600; color: var(--ink-2); }
+.focus .fpg b { font-size: 26px; font-weight: 800; color: var(--c); margin-left: 4px; letter-spacing: -.01em; }
 .focus .title { font-size: 28px; font-weight: 800; letter-spacing: -.02em; max-width: 720px; }
 .focus .clock { font-size: clamp(72px, 13vw, 148px); font-weight: 800; letter-spacing: -.05em; line-height: 1; margin: 16px 0 6px; text-shadow: 0 0 60px color-mix(in srgb, var(--c) 60%, transparent); }
 .focus .est { color: var(--ink-2); font-size: 15px; }

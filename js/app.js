@@ -32,6 +32,7 @@ const I = {
   stop: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="3"/></svg>',
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   redo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>',
+  book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5z"/><path d="M12 6.5v13"/></svg>',
   min: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg>',
 };
 
@@ -54,6 +55,10 @@ function recompute() { sim = simulate(state, PLAN_DAY()); }
 
 function ensureToday() {
   TODAY = realToday();
+  // 데이터 개편으로 사라진 할 일 id 정리 (이전 버전에서 저장된 계획·완료 기록)
+  for (const d in state.dayPlans) state.dayPlans[d] = state.dayPlans[d].filter((id) => TASK[id]);
+  for (const id in state.done) if (!TASK[id]) delete state.done[id];
+  if (state.timer && !TASK[state.timer.task]) state.timer = null;
   if (TODAY >= START_DATE && !state.dayPlans[TODAY]) {
     const s = simulate({ ...state, dayPlans: {} }, TODAY);
     const doneToday = Object.entries(state.done).filter(([, v]) => v.date === TODAY).map(([id]) => id);
@@ -86,10 +91,10 @@ function streak() {
 // ───────── 위젯 요약
 function summary() {
   const ids = todayList();
-  const tasks = ids.map((id) => { const t = TASK[id]; return { t: taskTitle(t), s: STREAMS[t.s].short, c: STREAMS[t.s].color, done: !!state.done[id], min: effMin(t, state.speed) }; });
+  const tasks = ids.map((id) => { const t = TASK[id]; return { t: fullTitle(t), p: t.pages || '', s: STREAMS[t.s].short, c: STREAMS[t.s].color, done: !!state.done[id], min: effMin(t, state.speed) }; });
   const next = tasks.find((x) => !x.done) || null;
-  const tm = state.timer ? { label: taskTitle(TASK[state.timer.task]), s: STREAMS[state.timer.s].short, since: Date.now() - elapsed(), paused: state.timer.paused } : null;
-  const tomorrow = (sim.plan[addDays(PLAN_DAY(), 1)] || []).slice(0, 6).map((id) => `${STREAMS[TASK[id].s].short} · ${taskTitle(TASK[id])}`);
+  const tm = state.timer ? { label: fullTitle(TASK[state.timer.task]), s: STREAMS[state.timer.s].short, since: Date.now() - elapsed(), paused: state.timer.paused } : null;
+  const tomorrow = (sim.plan[addDays(PLAN_DAY(), 1)] || []).slice(0, 6).map((id) => `${STREAMS[TASK[id].s].short} · ${fullTitle(TASK[id])}`);
   const lastEnd = state.sessions.length ? Math.max(...state.sessions.map((x) => x.end || 0)) : 0;
   return {
     date: TODAY, goal: goalFor(PLAN_DAY()), studied: Math.round(studiedOn(TODAY)), doneCount: tasks.filter((x) => x.done).length,
@@ -102,6 +107,9 @@ onSave((st) => { if (!st.settings.syncUrl) return; recompute(); queueSync(st, su
 
 // ───────── 공통 렌더
 function taskTitle(t) { return t.part ? `${t.label} (${t.part})` : t.label; }
+const bookShort = (b) => b.replace('수학의 바이블', '바이블').replace('자이스토리 고2 영어', '자이 영어');
+// 위젯·목록용: 제목 + 교재 쪽 범위
+function fullTitle(t) { return t.pages ? `${taskTitle(t)} · ${bookShort(t.book)} ${t.pages}` : taskTitle(t); }
 
 function renderRail() {
   const items = [['today', '오늘', I.today], ['cal', '캘린더', I.cal], ['prog', '진도', I.prog], ['stats', '통계', I.stats]];
@@ -190,7 +198,7 @@ function cardHTML(id) {
   const meta = `<span class="ph">${PHASE[t.phase] || ''}</span><span>${esc(t.book)}</span>`;
   const m = done ? `완료 · ${state.done[id].actual ? fmtH(state.done[id].actual) : '시간 기록 없음'}` : running ? `<span data-live="card">${fmtClock(elapsed())}</span> / 예상 ${fmtH(est)}` : act ? `${fmtH(act)} 했음 · 예상 ${fmtH(est)}` : `예상 ${fmtH(est)}`;
   return `<article class="card glass ${done ? 'done' : ''} ${running ? 'running' : ''} ${!done && carried(id) ? 'carried' : ''}" style="--c:${S.color}" data-id="${id}">
-    <div><div class="meta">${meta}</div><div class="t">${esc(t.label)}${t.part ? `<small>${t.part}</small>` : ''}</div><div class="m num">${m}</div></div>
+    <div><div class="meta">${meta}</div><div class="t">${esc(t.label)}${t.part ? `<small>${t.part}</small>` : ''}</div>${t.pages ? `<div class="pg num">${I.book}${t.pages}</div>` : ''}<div class="m num">${m}</div></div>
     <div class="acts">
       ${done ? '' : `<button class="ic play" data-act="play" aria-label="타이머">${running ? I.pause : I.play}</button>`}
       <button class="ic check" data-act="check" aria-label="완료">${I.check}</button>
@@ -200,14 +208,14 @@ function cardHTML(id) {
 function nowCard() {
   if (state.timer) {
     const t = TASK[state.timer.task], S = STREAMS[t.s];
-    return `<div class="now" style="--c:${S.color}"><div class="lbl">${state.timer.paused ? '일시정지' : '지금 공부 중'} · ${S.name}</div><div class="nm">${esc(taskTitle(t))}</div>
+    return `<div class="now" style="--c:${S.color}"><div class="lbl">${state.timer.paused ? '일시정지' : '지금 공부 중'} · ${S.name}</div><div class="nm">${esc(fullTitle(t))}</div>
       <div class="tm num" data-live="now">${fmtClock(elapsed())}</div>
       <div class="row"><button class="btn primary" data-act="openfocus">집중 모드</button><button class="btn" data-act="toggle">${state.timer.paused ? I.play + '계속' : I.pause + '멈춤'}</button></div></div>`;
   }
   const next = todayList().find((id) => !state.done[id]);
   if (!next) return `<div class="now"><div class="lbl">오늘 할 일</div><div class="nm">다 끝났어! 🎉</div></div>`;
   const t = TASK[next], S = STREAMS[t.s];
-  return `<div class="now" style="--c:${S.color}"><div class="lbl">다음 할 일 · ${S.name}</div><div class="nm">${esc(taskTitle(t))}</div>
+  return `<div class="now" style="--c:${S.color}"><div class="lbl">다음 할 일 · ${S.name}</div><div class="nm">${esc(fullTitle(t))}</div>
     <div class="row"><button class="btn primary" data-act="play" data-id="${next}" ${TODAY < START_DATE ? 'disabled' : ''}>${I.play}시작</button></div></div>`;
 }
 
@@ -273,7 +281,7 @@ function openFocus(id) {
   const from = card ? card.getBoundingClientRect() : { left: innerWidth / 2 - 150, top: innerHeight / 2 - 60, width: 300, height: 120 };
   const layer = $('#layer');
   layer.innerHTML = `<div class="focus" style="--c:${S.color};--c2:${S.glow}"><div class="shell"></div>
-    <div class="inner"><div class="sub">${S.name} · ${PHASE[t.phase] || ''} · ${esc(t.book)}</div><div class="title">${esc(taskTitle(t))}</div>
+    <div class="inner"><div class="sub">${S.name} · ${PHASE[t.phase] || ''} · ${esc(t.book)}</div><div class="title">${esc(taskTitle(t))}</div>${t.pages ? `<div class="fpg num">${esc(t.book)} <b>${t.pages}</b></div>` : ''}
       <div class="clock num" data-live="focus">${fmtClock(elapsed())}</div><div class="est">예상 ${fmtH(effMin(t, state.speed))}</div>
       <div class="prog"><i data-live="fprog"></i></div>
       <div class="row"><button class="btn" data-act="ftoggle"></button><button class="btn primary" data-act="fdone">${I.check}완료</button><button class="btn ghost" data-act="fclose">닫기</button></div>
@@ -312,7 +320,7 @@ function askMinutes(id, el) {
   const t = TASK[id], est = effMin(t, state.speed);
   let v = est;
   const layer = $('#layer');
-  layer.innerHTML = `<div class="scrim"><div class="sheet glass"><h2>${esc(taskTitle(t))}</h2><p>타이머 없이 끝냈네. 몇 분 걸렸는지 적어 두면 다음 계획 속도에 반영돼.</p>
+  layer.innerHTML = `<div class="scrim"><div class="sheet glass"><h2>${esc(fullTitle(t))}</h2><p>타이머 없이 끝냈네. 몇 분 걸렸는지 적어 두면 다음 계획 속도에 반영돼.</p>
     <div class="stepper"><button class="ic" data-v="-5">${I.min}</button><div class="v num"><span id="mv">${v}</span><small>분</small></div><button class="ic" data-v="5">${I.plus}</button></div>
     <div class="quick">${[0.5, 0.75, 1, 1.25, 1.5].map((k) => `<button class="chip" data-set="${Math.round(est * k)}">${Math.round(est * k)}분</button>`).join('')}</div>
     <div class="row"><button class="btn ghost" data-sheet="skip">기록 없이 완료</button><button class="btn primary" data-sheet="ok">완료</button></div></div></div>`;
@@ -363,7 +371,7 @@ function dayList(d) {
   const title = `${fmtDate(d)} · ${past ? '한 것' : '계획'}${past ? ` · 순공 ${fmtH(studiedOn(d))}` : ` · ${DAY_LABEL[dayType(d)]}`}`;
   if (!ids.length) return `<div class="daylist glass"><h3 style="margin-bottom:6px">${title}</h3><div style="color:var(--ink-2);font-size:14px;padding:8px 6px">${d > END_DATE ? '여유 기간 — 밀린 게 있으면 여기로 옮겨져.' : '기록 없음'}</div></div>`;
   return `<div class="daylist glass"><h3 style="margin-bottom:6px">${title}</h3>${ids.map((id) => { const t = TASK[id], S = STREAMS[t.s];
-    return `<div class="li" style="--c:${S.color}"><span class="d"></span><span class="x"><b>${S.short}</b> · ${esc(taskTitle(t))} <span style="color:var(--ink-3)">${PHASE[t.phase] || ''}</span></span><span class="mm num">${state.done[id] ? '✓ ' : ''}${fmtH(effMin(t, state.speed))}</span></div>`; }).join('')}</div>`;
+    return `<div class="li" style="--c:${S.color}"><span class="d"></span><span class="x"><b>${S.short}</b> · ${esc(fullTitle(t))} <span style="color:var(--ink-3)">${PHASE[t.phase] || ''}</span></span><span class="mm num">${state.done[id] ? '✓ ' : ''}${fmtH(effMin(t, state.speed))}</span></div>`; }).join('')}</div>`;
 }
 
 // ───────── 진도
@@ -483,7 +491,7 @@ document.addEventListener('click', (e) => {
       const nid = tomorrow && sim.plan[tomorrow][0];
       if (!nid) return toast('당겨 올 할 일이 없어');
       state.dayPlans[TODAY] = [...todayList(), nid];
-      save(state); render(); toast(`${STREAMS[TASK[nid].s].short} · ${taskTitle(TASK[nid])} 추가`);
+      save(state); render(); toast(`${STREAMS[TASK[nid].s].short} · ${fullTitle(TASK[nid])} 추가`);
       break;
     }
     case 'replan': {
