@@ -283,14 +283,20 @@ seqStream('adv', [
     '레이저', '입자와 파동의 이중성', '양자 기술', '터널 효과와 불확정성 원리', '별빛의 생성과 스펙트럼'], 75],
 ]);
 
-// ───────── 영어: 자이 모의고사 독해 ↔ RANK 77 서술형 번갈아, 이후 RANK 77 2회독
+// ───────── 영어: 매3영 독해 ↔ RANK 77 서술형 번갈아, 이후 RANK 77 2회독
 (() => {
   const s = 'eng';
   const reads = [];
-  for (let i = 1; i <= 12; i++) {
-    reads.push({ phase: 'read', book: '자이스토리 고2 영어', label: `${i}회 독해 18~31번`, min: 40 });
-    reads.push({ phase: 'read', book: '자이스토리 고2 영어', label: `${i}회 독해 32~45번`, min: 40 });
-  }
+  // 매3영 기출 고2 (키출판사): 14 Day, 하루 한 유형 7문항(단어 → 구문 → 독해) + 기출 마무리 TEST
+  const M3 = ['글의 요지 / 주제 추론', '제목 추론 / 필자의 주장', '심경 파악 / 도표의 이해', '함축적 의미 추론',
+    '내용 불일치', '어휘의 이해', '어법의 이해', '빈칸 추론 Ⅰ', '빈칸 추론 Ⅱ', '무관한 문장 찾기',
+    '주어진 문장 넣기', '글의 순서 배열', '요약문 완성', '장문의 이해'];
+  M3.forEach((ty, i) => {
+    const day = `Day ${String(i + 1).padStart(2, '0')}`;
+    const hard = i >= 7 && i <= 12;   // 빈칸·무관·삽입·순서·요약은 시간 조금 더
+    reads.push({ phase: 'read', book: '매3영 기출 고2', label: `${day} ${ty} · 1~4번`, min: hard ? 40 : 35 });
+    reads.push({ phase: 'read', book: '매3영 기출 고2', label: `${day} ${ty} · 5~7번 + 마무리 TEST`, min: hard ? 35 : 30 });
+  });
   // RANK 77 쪽: Rank r = 16 + 24·블록 + 2·순번 (블록마다 Rank 11개 + 실전 모의고사 2쪽)
   const rp = (r) => 16 + 24 * Math.floor((r - 1) / 11) + 2 * ((r - 1) % 11);
   const r2 = (n) => String(n).padStart(2, '0');

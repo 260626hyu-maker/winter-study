@@ -109,7 +109,7 @@ onSave((st) => { if (!st.settings.syncUrl) return; recompute(); queueSync(st, su
 
 // ───────── 공통 렌더
 function taskTitle(t) { return t.part ? `${t.label} (${t.part})` : t.label; }
-const bookShort = (b) => b.replace('수학의 바이블', '바이블').replace('자이스토리 고2 영어', '자이 영어');
+const bookShort = (b) => b.replace('수학의 바이블', '바이블');
 // 위젯·목록용: 제목 + 교재 쪽 범위
 function fullTitle(t) { return t.pages ? `${taskTitle(t)} · ${bookShort(t.book)} ${t.pages}` : taskTitle(t); }
 
